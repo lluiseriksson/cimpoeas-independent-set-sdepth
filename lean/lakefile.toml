@@ -1,0 +1,18 @@
+name = "cimpoeas-independent-set-sdepth"
+version = "0.1.0"
+defaultTargets = ["CimpoeasIndepSdepth", "AuditAxioms"]
+
+[[lean_lib]]
+name = "CimpoeasIndepSdepth"
+leanOptions = [
+  { name = "autoImplicit", value = false },
+  { name = "warningAsError", value = true }
+]
+
+[[lean_exe]]
+name = "AuditAxioms"
+root = "AuditAxioms"
+leanOptions = [
+  { name = "autoImplicit", value = false },
+  { name = "warningAsError", value = true }
+]

@@ -1,0 +1,620 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+\allowdisplaybreaks
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\sdepth}{sdepth}
+\DeclareMathOperator{\hdepth}{hdepth}
+\DeclareMathOperator{\qdepth}{qdepth}
+\DeclareMathOperator{\depth}{depth}
+\DeclareMathOperator{\Ind}{Ind}
+
+\title{Refuting Cimpoeas's Conjecture on the Stanley Depth\\ of the Monomial Ideal of Independent Sets of a Graph}
+\author{Lluis Eriksson}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Let $G = ([n], E)$ be a finite simple graph, let $K$ be an arbitrary field, and let $T = K[s_1, \dots, s_n, t_1, \dots, t_n]$. The monomial ideal of independent sets associated to $G$ is $I(G) = (m_S : S \in \Ind(G)) \subset T$, where $m_S = \prod_{i \in S} s_i \prod_{i \notin S} t_i$. Writing $g = |\Ind(G)|$ and $\gamma(G) = \max\{d \in \mathbb{Z} : \binom{3n - d - 1}{n} \ge g\}$, Cimpoeas (2015, 2016) proved $\depth(T/I(G)) \le \sdepth(T/I(G)) \le \gamma(G)$ and conjectured in Conjecture~2.7 that $\sdepth(T/I(G)) = \gamma(G)$ for every graph $G$.
+
+We disprove this conjecture unconditionally over every field $K$ by establishing an exact formula expressing the Hilbert series of $T/I(G)$ via the independence polynomial $\mathcal{I}(G; x) = \sum_{j=0}^{n} i_j(G) x^j$, namely
+\[
+  H_{T/I(G)}(t) = \frac{1 - t^n \mathcal{I}(G;\, 1 - t)}{(1 - t)^{2n}},
+\]
+which yields closed-form quasi-depth and standard-graded Hilbert-depth coefficients $\beta_{n+k}^{2n-q}(T/I(G)) = \binom{n+q+k-1}{q-1} - \sum_{j=0}^{n} \binom{q-j+k-1}{k} i_j(G)$ for $0 \le k \le n - q$. Our main results are:
+\begin{enumerate}
+  \item \emph{Explicit counterexamples.} The single-edge graph $K_2 \sqcup E_{15}$ ($n = 17$, $1$ edge, $34$ variables) has $g = 98{,}304$ and $\gamma = 27$, yet $\beta_{19}^{27} = -27{,}700 < 0$, so $\sdepth(T/I) \le \hdepth(T/I) = 26 < 27 = \gamma$. The edgeless graph $E_{19}$ ($n = 19$, $0$ edges, $38$ variables) has $g = 524{,}288$ and $\gamma = 30$, yet $\beta_{21}^{30} = -257{,}752 < 0$, so $\sdepth(T/I) \le \hdepth(T/I) = 29 < 30 = \gamma$.
+  \item \emph{Chu-Vandermonde decomposition and universal odd-$k$ positivity.} For every edgeless graph $E_n$, every $q \ge 1$, and every odd $k \ge 1$, $\beta_{n+k}^{2n-q}(T/I(E_n)) \ge 0$ unconditionally.
+  \item \emph{Complete classification of $E_n$.} For every integer $n \ge 1$, $\hdepth(T/I(E_n)) < \gamma(E_n)$ if and only if $n = 19$, $n = 22$, or $n \ge 25$, witnessed in every failing case by $\beta_{n+2}^{\gamma(E_n)}(T/I(E_n)) < 0$.
+  \item \emph{Linear-gap asymptotics.} We prove that $\lim_{n \to \infty} \gamma(E_n)/n = 2 - c_\gamma \approx 1.7061846266$ and $\lim_{n \to \infty} \hdepth(T/I(E_n))/n = 2 - c_{\mathrm{hd}} \approx 1.6279788540$, yielding the linear lower bound $\gamma(E_n) - \sdepth(T/I(E_n)) \ge \gamma(E_n) - \hdepth(T/I(E_n)) = (c_{\mathrm{hd}} - c_\gamma + o(1)) n \approx 0.0782057725\, n$.
+\end{enumerate}
+
+Verification status is separated explicitly throughout: the Hilbert series identity, Chu-Vandermonde decomposition, closed form of $S_2$, all-$n \ge 56$ induction proof, $n \le 5$ relaxation principle, and asymptotic limits are proved analytically; exact finite computations, direct poset checks, and censuses of threshold graphs and clique unions are verified by zero-float integer Python (\texttt{scripts/verify\_zero\_float.py}) and 60-digit \texttt{mpmath} (\texttt{scripts/hp\_check.py}); and 31 combinatorial and finite-classification declarations are formally certified in pure-\texttt{Init} Lean~4.36.0 (\texttt{lean/CimpoeasIndepSdepth.lean}, Appendix~\ref{app:verification}). Lean does not formalize the ring-theoretic Hilbert series derivation, Stanley decompositions, or the analytic saddle-point proof of Theorem~\ref{thm:asymp}.
+\end{abstract}
+
+\section{Introduction}
+
+Let $K$ be an arbitrary field and $S = K[x_1, \dots, x_N]$ the standard-graded polynomial ring over $K$. Given a finitely generated $\mathbb{Z}^N$-graded $S$-module $M$, a \emph{Stanley decomposition} of $M$ is a direct sum $\mathcal{D}: M = \bigoplus_{i=1}^{r} m_i K[Z_i]$ as a $\mathbb{Z}^N$-graded $K$-vector space, where each $m_i \in M$ is homogeneous and $Z_i \subseteq \{x_1, \dots, x_N\}$ is a subset of variables such that $m_i K[Z_i]$ is a free $K[Z_i]$-submodule of $M$. The \emph{Stanley depth} of $\mathcal{D}$ is $\sdepth(\mathcal{D}) = \min_i |Z_i|$, and $\sdepth_S(M) = \max_{\mathcal{D}} \sdepth(\mathcal{D})$.
+
+For a squarefree monomial ideal $I \subset S$ with $0 \subsetneq I \subsetneq S$, Herzog, Vladoiu, and Zheng~\cite{HVZ} reduced $\sdepth_S(S/I)$ to the maximum $\min_i \deg(v_i)$ over all partitions of the poset $\mathcal{P}_{S/I} = \{u \in S \text{ squarefree} : u \notin I\}$ into Boolean intervals $[u_i, v_i]$. Counting squarefree monomials by degree yields the standard-graded Hilbert depth upper bound (called the \emph{quasi-depth} in~\cite{Cimpoeas2016}): letting $a_j = |\{u \in \mathcal{P}_{S/I} : \deg(u) = j\}|$ for $0 \le j \le N$, the Hilbert series of $S/I$ is
+\begin{equation}\label{eq:sqf-hilbert}
+  H_{S/I}(t) = \sum_{j=0}^{N} \frac{a_j t^j}{(1 - t)^j}.
+\end{equation}
+For any integer $0 \le d \le N$ and $0 \le m \le d$, define
+\begin{equation}\label{eq:beta-def}
+  \beta_m^d(S/I) := \sum_{j=0}^{m} (-1)^{m-j} \binom{d - j}{m - j} a_j.
+\end{equation}
+As proved in~\cite{Uliczka2010,Chen2013,Cimpoeas2016,Cimpoeas2023}, the coefficient of $t^m$ in $(1 - t)^d H_{S/I}(t)$ equals $\beta_m^d(S/I)$ for all $0 \le m \le d$, while for $j > d$ the term $a_j t^j (1 - t)^{d-j}$ expands with exclusively nonnegative coefficients. Therefore, the standard-graded Hilbert depth satisfies
+\[
+  \hdepth(S/I) = \qdepth(S/I) = \max\{d \in \{0, \dots, N\} : \beta_m^d(S/I) \ge 0 \text{ for all } 0 \le m \le d\},
+\]
+and every Stanley decomposition of $S/I$ induces a nonnegative expansion of $(1 - t)^d H_{S/I}(t)$ for $d = \sdepth(\mathcal{D})$, giving the characteristic-free inequality
+\begin{equation}\label{eq:sdepth-le-hdepth}
+  \sdepth_S(S/I) \le \hdepth(S/I).
+\end{equation}
+
+\subsection{The Monomial Ideal of Independent Sets and Cimpoeas's Conjecture}
+
+Following Olteanu~\cite{Olteanu2013} and Cimpoeas~\cite{Cimpoeas2016}, let $n \ge 3$ be an integer (all formulas below also hold for $n \ge 1$), let $G = ([n], E)$ be a finite simple graph with independent-set family $\Ind(G)$, and let $T = K[s_1, \dots, s_n, t_1, \dots, t_n]$ be the polynomial ring in $N = 2n$ variables over an arbitrary field $K$. The \emph{monomial ideal of independent sets} associated to $G$ is
+\[
+  I(G) := \left( m_S := \prod_{i \in S} s_i \prod_{i \notin S} t_i : S \in \Ind(G) \right) \subset T.
+\]
+Note that every minimal generator $m_S$ is squarefree of degree $n$, and $g := |G(I(G))| = |\Ind(G)|$. Let $i_j(G) = |\{S \in \Ind(G) : |S| = j\}|$, and let $\mathcal{I}(G; x) = \sum_{j=0}^{n} i_j(G) x^j$ be the independence polynomial of $G$. Note that $g = \mathcal{I}(G; 1) \le 2^n$, with equality if and only if $G = E_n$ is the edgeless graph on $n$ vertices.
+
+Define
+\begin{equation}\label{eq:gamma-def}
+  \gamma(G) := \max\left\{ d \in \mathbb{Z} : \binom{3n - d - 1}{n} \ge g \right\}.
+\end{equation}
+Since $\binom{2n}{n} \ge 2^n \ge g$ for all $n \ge 1$ and $\binom{3n - d - 1}{n} = 0$ for $d > 2n - 2$, we always have $n - 1 \le \gamma(G) \le 2n - 2$. Writing $q = 2n - d$, note that $\binom{3n - d - 1}{n} = \binom{n + q - 1}{q - 1}$, so $q_\gamma(G) := 2n - \gamma(G)$ is the smallest integer $q \ge 2$ such that $\binom{n + q - 1}{q - 1} \ge g$.
+
+In~\cite[Conjecture~2.7]{Cimpoeas2016} (An.\ Stiint.\ Univ.\ Al.\ I.\ Cuza Iasi Mat.\ (N.S.) 62, no.~2, vol.~3 (2016), 863-870; \texttt{arXiv:1511.06974v2}), Cimpoeas proved $\depth(T/I(G)) \le \sdepth(T/I(G)) \le \gamma(G) \le 2n - 2$ and proposed:
+
+\medskip
+\noindent\textbf{Conjecture 2.7 (Cimpoeas, 2015/2016).} \emph{For every finite simple graph $G = ([n], E)$ ($n \ge 3$) and every field $K$, $\sdepth_T(T/I(G)) = \gamma(G)$.}
+\medskip
+
+\subsection{Related Work and Summary of Results}
+
+Olteanu~\cite{Olteanu2013} introduced $I(G)$ and determined its linear quotients, projective dimension $\alpha(G) + 1$, dimension $2n - 2$, and depth $2n - \alpha(G) - 1$. Cimpoeas~\cite{Cimpoeas2016} introduced quasi-depth (later identified with Hilbert depth in~\cite{Cimpoeas2023}) and stated Conjecture~2.7. (Two minor typographical slips appear in~\cite{Cimpoeas2016}: Example~2.9 writes $\binom{7}{5} = 12 > 13$ instead of $\binom{7}{5} = 21 > 13$, and the base case $n = 1$ in the proof of Theorem~2.4 writes $\depth(T/(s_1, t_1)) = 2$ instead of $0$. Neither affects the statement of Conjecture~2.7 for $n \ge 3$ or any result proved here.) In~\cite{Cimpoeas2023} (\texttt{arXiv:2306.11015v6}), Cimpoeas studied intersections of monomial prime ideals in disjoint variable blocks, which for $r = n$ blocks of size $2$ coincide with $I(E_n) = \bigcap_{i=1}^{n} (s_i, t_i)$; his Proposition~\texttt{metal} recovers $\gamma(E_n)$ as an upper bound on $\qdepth(T/I(E_n))$ without computing higher-degree coefficients $\beta_{n+k}^d$ or detecting that $\qdepth(T/I(E_n)) < \gamma(E_n)$ fails starting at $n = 19$. Related combinatorial inequalities from Hilbert depth appear in~\cite{Cimpoeas2023b}. To the best of our knowledge, Conjecture~2.7 remained open prior to this work.
+
+In this paper, we refute Conjecture~2.7 completely and unconditionally over every field $K$. Notice that the inequality $\sdepth(T/I(G)) \le \gamma(G)$ reflects only the single coefficient $\beta_n^d(T/I(G)) \ge 0$ (i.e.\ $k = 0$). Already at $k = 2$ (degree $n + 2$), the coefficient $\beta_{n+2}^{\gamma(G)}(T/I(G))$ turns strictly negative for the single-edge graph $K_2 \sqcup E_{15}$ ($n = 17$), for $E_{19}$ ($n = 19$), for $E_{22}$ ($n = 22$), and for every edgeless graph $E_n$ with $n \ge 25$. Moreover, evaluating $\beta_{n+k}^{2n-q}(T/I(E_n))$ along $k = \kappa n$ reveals a strictly positive linear asymptotic gap $\gamma(E_n) - \hdepth(T/I(E_n)) \sim 0.0782057725\, n$.
+
+\section{Hilbert Series via the Independence Polynomial}
+
+Throughout this section, let $n \ge 1$, let $G = ([n], E)$ be a finite simple graph, and let $T = K[s_1, \dots, s_n, t_1, \dots, t_n]$ over an arbitrary field $K$. We use the generalized binomial coefficient
+\[
+  \binom{a}{k} := \frac{a(a - 1)\cdots(a - k + 1)}{k!} \in \mathbb{Z}
+\]
+for any integer $a \in \mathbb{Z}$ and any integer $k \ge 0$ (with $\binom{a}{0} = 1$). Notice that for $m \ge 1$ and $k \ge 0$, $[t^k](1 - t)^{-m} = \binom{m + k - 1}{k}$, and more generally for every $a \in \mathbb{Z}$ and $k \ge 0$, $[t^k](1 - t)^a = (-1)^k \binom{a}{k} = \binom{k - a - 1}{k}$.
+
+\begin{theorem}[Independence-polynomial Hilbert series]\label{thm:hilbert-indep}
+For every finite simple graph $G = ([n], E)$ ($n \ge 1$) and every field $K$, the Hilbert series of $T/I(G)$ is
+\begin{equation}\label{eq:hilbert-indep}
+  H_{T/I(G)}(t) = \frac{1 - t^n \mathcal{I}(G;\, 1 - t)}{(1 - t)^{2n}}.
+\end{equation}
+Consequently, for every integer $d = 2n - q$ with $n \le d \le 2n - 1$ (so $1 \le q \le n$):
+\begin{enumerate}
+  \item For every $0 \le m < n$, $\beta_m^d(T/I(G)) = \binom{m + q - 1}{q - 1} > 0$.
+  \item For every $0 \le k \le d - n = n - q$,
+  \begin{equation}\label{eq:beta-graph}
+    \beta_{n+k}^{2n-q}(T/I(G)) = \binom{n + q + k - 1}{q - 1} - \sum_{j=0}^{n} \binom{q - j + k - 1}{k} i_j(G).
+  \end{equation}
+\end{enumerate}
+In particular, $\beta_n^{2n-q}(T/I(G)) = \binom{n + q - 1}{q - 1} - g$, so $\beta_n^d(T/I(G)) \ge 0$ holds if and only if $d \le \gamma(G)$.
+\end{theorem}
+
+\begin{proof}
+We count the squarefree monomials $u \in T$ of degree $n + r$ ($0 \le r \le n$) that belong to $I(G)$. Each such monomial is uniquely represented by its support $U \subseteq \{s_1, \dots, s_n, t_1, \dots, t_n\}$ of size $n + r$. A generator $m_S = \prod_{i \in S} s_i \prod_{i \notin S} t_i$ divides $u$ if and only if $s_i \in U$ for all $i \in S$ and $t_i \in U$ for all $i \notin S$. In particular, for every $i \in [n]$, at least one of $s_i, t_i$ must belong to $U$.
+
+For any support $U$ hitting every pair $\{s_i, t_i\}$, partition $[n]$ into three disjoint sets:
+\begin{align*}
+  C &:= \{i \in [n] : \{s_i, t_i\} \subseteq U\}, \\
+  B &:= \{i \in [n] : s_i \in U,\, t_i \notin U\}, \qquad
+  D := \{i \in [n] : s_i \notin U,\, t_i \in U\}.
+\end{align*}
+Since $|U| = n + r$, we have $|C| = r$. Moreover, $m_S$ divides $u$ if and only if $B \subseteq S \subseteq B \cup C$. If such an independent set $S \in \Ind(G)$ exists, then its subset $B$ is also independent in $G$ (and disjoint from $C$); conversely, if $B \in \Ind(G)$ is disjoint from $C$, then taking $S = B$ gives $m_B \mid u$. Thus the squarefree monomials of degree $n + r$ in $I(G)$ are in bijection with pairs $(C, B)$ where $C \subseteq [n]$ has $|C| = r$ and $B \in \Ind(G)$ satisfies $B \cap C = \emptyset$. Therefore,
+\[
+  a_{n+r} = \binom{2n}{n + r} - \sum_{\substack{C \subseteq [n] \\ |C| = r}} |\{S \in \Ind(G) : S \cap C = \emptyset\}| \qquad (0 \le r \le n),
+\]
+while $a_j = \binom{2n}{j}$ for $0 \le j < n$. Substituting into~\eqref{eq:sqf-hilbert} and noting that $\sum_{j=0}^{2n} \binom{2n}{j} t^j (1 - t)^{2n - j} = 1$, we obtain
+\[
+  (1 - t)^{2n} H_{T/I(G)}(t) = 1 - t^n \sum_{r=0}^{n} t^r (1 - t)^{n - r} \sum_{\substack{C \subseteq [n] \\ |C| = r}} \sum_{\substack{S \in \Ind(G) \\ S \cap C = \emptyset}} 1.
+\]
+Swapping the order of summation, for each fixed $S \in \Ind(G)$ the subsets $C \subseteq [n] \setminus S$ contribute
+\begin{align*}
+  &\sum_{C \subseteq [n] \setminus S} t^{|C|} (1 - t)^{n - |C|}
+  = (1 - t)^{|S|} \sum_{C \subseteq [n] \setminus S} t^{|C|} (1 - t)^{n - |S| - |C|} \\
+  &\qquad = (1 - t)^{|S|} \bigl(t + (1 - t)\bigr)^{n - |S|}
+  = (1 - t)^{|S|}.
+\end{align*}
+Summing over $S \in \Ind(G)$ gives $\sum_{S \in \Ind(G)} (1 - t)^{|S|} = \mathcal{I}(G;\, 1 - t)$, proving~\eqref{eq:hilbert-indep}.
+
+Multiplying~\eqref{eq:hilbert-indep} by $(1 - t)^{2n - q}$ yields
+\[
+  (1 - t)^{2n - q} H_{T/I(G)}(t) = \frac{1}{(1 - t)^q} - t^n \sum_{j=0}^{n} i_j(G) (1 - t)^{j - q}.
+\]
+For $0 \le m < n$, the coefficient of $t^m$ is simply $[t^m](1 - t)^{-q} = \binom{m + q - 1}{q - 1} > 0$. For $m = n + k$ with $0 \le k \le n - q$, the coefficient of $t^{n+k}$ is
+\[
+  \binom{n + q + k - 1}{q - 1} - \sum_{j=0}^{n} i_j(G)\, [t^k](1 - t)^{j - q}
+  = \binom{n + q + k - 1}{q - 1} - \sum_{j=0}^{n} \binom{q - j + k - 1}{k} i_j(G),
+\]
+establishing~\eqref{eq:beta-graph}. Setting $k = 0$ gives $\beta_n^{2n-q}(T/I(G)) = \binom{n+q-1}{q-1} - \sum_{j=0}^{n} i_j(G) = \binom{n+q-1}{q-1} - g$.
+\end{proof}
+
+\begin{remark}[Small-$n$ universality via linear relaxation]\label{rem:lp-small-n}
+For any graph $G = ([n], E)$, the vector $(i_0, i_1, \dots, i_n)$ satisfies $i_0 = 1$, $i_1 = n$, $0 \le i_j \le \binom{n}{j}$ for $2 \le j \le n$, and $\sum_{j=0}^{n} i_j \le \binom{n + q - 1}{q - 1}$ for $q = q_\gamma(G)$. Minimizing~\eqref{eq:beta-graph} over all real vectors satisfying these linear constraints (by greedily assigning mass $\binom{n}{j}$ to the largest positive weights $\binom{q - j + k - 1}{k}$) yields strictly nonnegative values for all $1 \le n \le 5$, all $2 \le q \le n + 1$ with $1 + n \le \binom{n+q-1}{q-1} \le 2^n$, and all $1 \le k \le n - q$ (verified exactly in \texttt{scripts/verify\_zero\_float.py}). Hence $\hdepth(T/I(G)) = \gamma(G)$ holds unconditionally for every graph on $n \le 5$ vertices.
+\end{remark}
+
+\section{Explicit Counterexamples to Conjecture 2.7}
+
+Equation~\eqref{eq:beta-graph} immediately yields characteristic-free counterexamples to Cimpoeas's Conjecture~2.7 over every field $K$.
+
+\begin{theorem}[Disproof of Cimpoeas's Conjecture 2.7]\label{thm:counterexamples}
+Conjecture~2.7 of Cimpoeas~\cite{Cimpoeas2016} is false over every field $K$. Specifically:
+\begin{enumerate}
+  \item \emph{Single-edge counterexample ($n = 17$, $1$ edge).} Let $G = K_2 \sqcup E_{15}$ be the graph on $17$ vertices with a single edge $\{1, 2\}$ (so $T$ has $34$ variables). Then $\mathcal{I}(G; x) = (1 + 2x)(1 + x)^{15}$, $g = 3 \cdot 2^{15} = 98{,}304$, and $\gamma(G) = 27$ (corresponding to $q = 7$). However,
+  \[
+    \beta_{19}^{27}(T/I(G)) = -27{,}700 < 0,
+  \]
+  while $\beta_{17+k}^{26}(T/I(G)) \ge 0$ for all $0 \le k \le 9$. Consequently,
+  \[
+    \sdepth_T(T/I(K_2 \sqcup E_{15})) \le \hdepth(T/I(K_2 \sqcup E_{15})) = 26 < 27 = \gamma(K_2 \sqcup E_{15}).
+  \]
+  \item \emph{Edgeless counterexample ($n = 19$, $0$ edges).} Let $G = E_{19}$ be the edgeless graph on $19$ vertices (so $T$ has $38$ variables and $I(E_{19}) = \bigcap_{i=1}^{19} (s_i, t_i)$). Then $\mathcal{I}(E_{19}; x) = (1 + x)^{19}$, $g = 2^{19} = 524{,}288$, and $\gamma(E_{19}) = 30$ (corresponding to $q = 8$). However,
+  \[
+    \beta_{21}^{30}(T/I(E_{19})) = -257{,}752 < 0,
+  \]
+  while $\beta_{19+k}^{29}(T/I(E_{19})) \ge 0$ for all $0 \le k \le 10$. Consequently,
+  \[
+    \sdepth_T(T/I(E_{19})) \le \hdepth(T/I(E_{19})) = 29 < 30 = \gamma(E_{19}).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+In both cases, $\gamma(G)$ is fixed by exact binomial bracketing:
+\begin{itemize}
+  \item For $K_2 \sqcup E_{15}$ ($n = 17$, $g = 98{,}304$), $\binom{3(17) - 27 - 1}{17} = \binom{23}{6} = 100{,}947 \ge 98{,}304$ and $\binom{3(17) - 28 - 1}{17} = \binom{22}{5} = 26{,}334 < 98{,}304$, so $\gamma(K_2 \sqcup E_{15}) = 27$ and $q_\gamma = 34 - 27 = 7$.
+  \item For $E_{19}$ ($n = 19$, $g = 524{,}288$), $\binom{3(19) - 30 - 1}{19} = \binom{26}{7} = 657{,}800 \ge 524{,}288$ and $\binom{3(19) - 31 - 1}{19} = \binom{25}{6} = 177{,}100 < 524{,}288$, so $\gamma(E_{19}) = 30$ and $q_\gamma = 38 - 30 = 8$.
+\end{itemize}
+By Theorem~\ref{thm:hilbert-indep}, for any graph $G$ with independence polynomial $\mathcal{I}(G; x)$,
+\[
+  \beta_{n+2}^{2n-q}(T/I(G)) = \binom{n + q + 1}{q - 1} - \sum_{j=0}^{n} \binom{q + 1 - j}{2} i_j(G).
+\]
+For $E_{19}$ at $q = 8$, using the closed form $S_2(n, q) = 2^{n-3}\bigl((n - 2q)^2 + 4q - n\bigr)$ proved in Lemma~\ref{lem:S2-closed} below gives
+\begin{align*}
+  \beta_{21}^{30}(T/I(E_{19}))
+  &= \binom{28}{7} - 2^{16}\bigl((19 - 16)^2 + 32 - 19\bigr) \\
+  &= 1{,}184{,}040 - 65{,}536 \cdot 22 = 1{,}184{,}040 - 1{,}441{,}792 = -257{,}752 < 0.
+\end{align*}
+For $K_2 \sqcup E_{15}$ at $q = 7$, direct evaluation of~\eqref{eq:beta-graph} with $i_j(K_2 \sqcup E_{15}) = \binom{15}{j} + 2\binom{15}{j-1}$ gives $\beta_{19}^{27}(T/I(K_2 \sqcup E_{15})) = -27{,}700 < 0$ (certified both by \texttt{scripts/verify\_zero\_float.py} and by the Lean~4.36.0 kernel theorem \texttt{single\_edge\_n17\_beta19}).
+
+For the lower bound on $\hdepth$, Theorem~\ref{thm:hilbert-indep}(1) gives $\beta_m^d > 0$ for all $m < n$, and direct evaluation of~\eqref{eq:beta-graph} gives all nonnegative entries for $0 \le k \le n - q$ at $d = 26$ ($q = 8$) for $K_2 \sqcup E_{15}$:
+\begin{align*}
+  (&247800,\, 497084,\, 469384,\, 728286,\, 866600,\\
+   &1107148,\, 1370712,\, 1686727,\, 2056544,\, 2487408),
+\end{align*}
+and at $d = 29$ ($q = 9$) for $E_{19}$:
+\begin{align*}
+  (&1695787,\, 3370249,\, 3112497,\, 5263101,\, 6119253,\, 8159004,\\
+   &10246908,\, 12896940,\, 16052428,\, 19821684,\, 24289428).
+\end{align*}
+Both full vectors are verified by \texttt{scripts/verify\_zero\_float.py} and certified in Lean~4.36.0 by \texttt{single\_edge\_n17\_hdepth\_26} and \texttt{edgeless\_n19\_hdepth\_29}. Applying~\eqref{eq:sdepth-le-hdepth} completes the proof.
+\end{proof}
+
+\begin{remark}[Computational census for $n \le 16$]
+\sloppy
+In \texttt{scripts/verify\_zero\_float.py}, we checked all $65{,}532$ distinct independence polynomials of threshold graphs for $3 \le n \le 16$ and all $911$ disjoint unions of cliques for $3 \le n \le 16$; every single instance satisfied $\hdepth(T/I(G)) = \gamma(G)$. This shows that $K_2 \sqcup E_{15}$ is the smallest counterexample via Hilbert depth among threshold graphs and disjoint unions of cliques (we do not claim a complete census of all simple graphs on $6 \le n \le 16$ vertices).
+\end{remark}
+
+\section{Exact Structure and Complete Classification of Edgeless Graphs \texorpdfstring{$E_n$}{En}}
+
+For the edgeless graph $E_n$ ($n \ge 1$), $\mathcal{I}(E_n; x) = (1 + x)^n$, so Theorem~\ref{thm:hilbert-indep} gives
+\begin{equation}\label{eq:hilbert-En}
+  H_{T/I(E_n)}(t) = \frac{1 - t^n (2 - t)^n}{(1 - t)^{2n}} = \frac{1 - (2t - t^2)^n}{(1 - t)^{2n}}.
+\end{equation}
+For $q \ge 1$ and $k \ge 0$, define
+\begin{align*}
+  B_k(n, q) &:= \binom{n + q + k - 1}{q - 1}, \\
+  s_k(n, q) &:= [t^k]\,\frac{(2 - t)^n}{(1 - t)^q} = \sum_{j=0}^{\min(k, n)} (-1)^j \binom{n}{j} 2^{n - j} \binom{k - j + q - 1}{q - 1},
+\end{align*}
+so that $\beta_{n+k}^{2n-q}(T/I(E_n)) = B_k(n, q) - s_k(n, q)$ for all $0 \le k \le n - q$.
+
+\begin{lemma}[Three-term exact recurrence]\label{lem:recurrence}
+For all $n \ge 1$ and $q \ge 1$, the sequence $s_k = s_k(n, q)$ satisfies $s_{-1} = 0$, $s_0 = 2^n$, and
+\[
+  2(k + 1) s_{k+1} = (2q - n + 3k) s_k + (n - q - k + 1) s_{k-1} \qquad (k \ge 0).
+\]
+\end{lemma}
+
+\begin{proof}
+Let $F(t) = (2 - t)^n (1 - t)^{-q} = \sum_{k \ge 0} s_k t^k$. Logarithmic differentiation gives
+\[
+  (2 - t)(1 - t) F'(t) = \bigl(-n(1 - t) + q(2 - t)\bigr) F(t) = \bigl((2q - n) + (n - q)t\bigr) F(t).
+\]
+Since $(2 - t)(1 - t) = 2 - 3t + t^2$, equating the coefficient of $t^k$ on both sides yields $2(k + 1) s_{k+1} - 3k s_k + (k - 1) s_{k-1} = (2q - n) s_k + (n - q) s_{k-1}$, which rearranges to the stated recurrence.
+\end{proof}
+
+\begin{theorem}[Chu-Vandermonde decomposition and universal odd-$k$ positivity]\label{thm:cv-odd}
+For all integers $n \ge 1$, $q \ge 1$, and $k \ge 0$, define
+\[
+  R_k(n, q) := \sum_{j=0}^{q-1} \binom{n}{j} \binom{q - j + k - 1}{q - 1 - j}, \qquad
+  T_k(n, q) := \sum_{j=q+k}^{n} \binom{n}{j} \binom{j - q}{k}.
+\]
+Then:
+\begin{enumerate}
+  \item $s_k(n, q) = R_k(n, q) + (-1)^k T_k(n, q)$, and therefore
+  \begin{equation}\label{eq:cv-decomp}
+    \beta_{n+k}^{2n-q}(T/I(E_n)) = \bigl(B_k(n, q) - R_k(n, q)\bigr) - (-1)^k T_k(n, q).
+  \end{equation}
+  \item $R_k(n, q) \le B_k(n, q)$ always, with equality for $k = 0$ and strict inequality for $k \ge 1$, $2 \le q \le n + 1$.
+  \item For every odd integer $k \ge 1$, $\beta_{n+k}^{2n-q}(T/I(E_n)) \ge 0$ unconditionally.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Writing $2 - t = 1 + (1 - t)$ and expanding by the binomial theorem yields
+\[
+  \frac{(2 - t)^n}{(1 - t)^q} = \sum_{j=0}^{n} \binom{n}{j} (1 - t)^{j - q}.
+\]
+For $0 \le j \le q - 1$, $[t^k](1 - t)^{-(q - j)} = \binom{q - j + k - 1}{k} = \binom{q - j + k - 1}{q - 1 - j}$. For $j \ge q$, $(1 - t)^{j - q}$ is a polynomial of degree $j - q$, so $[t^k](1 - t)^{j - q} = (-1)^k \binom{j - q}{k}$ (which vanishes unless $j \ge q + k$). Summing over $j$ gives $s_k(n, q) = R_k(n, q) + (-1)^k T_k(n, q)$ and hence~\eqref{eq:cv-decomp}.
+
+By the Chu-Vandermonde identity,
+\[
+  B_k(n, q) = \binom{n + (q + k - 1)}{q - 1} = \sum_{j=0}^{q-1} \binom{n}{j} \binom{q + k - 1}{q - 1 - j}.
+\]
+Comparing termwise with $R_k(n, q)$, we have $\binom{q - j + k - 1}{q - 1 - j} \le \binom{q + k - 1}{q - 1 - j}$ for every $0 \le j \le q - 1$, because $q - j + k - 1 \le q + k - 1$. Thus $R_k(n, q) \le B_k(n, q)$ unconditionally (with strict inequality whenever $k \ge 1$ and $2 \le q \le n + 1$, at $j = 1$). When $k$ is odd, $-(-1)^k T_k(n, q) = +T_k(n, q) \ge 0$, so~\eqref{eq:cv-decomp} implies $\beta_{n+k}^{2n-q}(T/I(E_n)) \ge 0$.
+\end{proof}
+
+\begin{lemma}[Closed form of $S_2$]\label{lem:S2-closed}
+For all integers $n \ge 3$ and $q \ge 0$,
+\[
+  s_2(n, q) = 2^{n-3}\bigl((n - 2q)^2 + 4q - n\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Expanding the definition of $s_2(n, q)$ gives
+\begin{align*}
+  s_2(n, q)
+  &= 2^n \binom{q + 1}{2} - n 2^{n-1} q + \binom{n}{2} 2^{n-2} \\
+  &= 2^{n-3}\bigl(4q(q + 1) - 4nq + n(n - 1)\bigr)
+  = 2^{n-3}\bigl((n - 2q)^2 + 4q - n\bigr). \qedhere
+\end{align*}
+\end{proof}
+
+\begin{theorem}[Complete classification of $E_n$ for all $n \ge 1$]\label{thm:En-class}
+For every integer $n \ge 1$, the following are equivalent:
+\begin{enumerate}
+  \item $\hdepth(T/I(E_n)) < \gamma(E_n)$;
+  \item $\beta_{n+2}^{\gamma(E_n)}(T/I(E_n)) < 0$ (with $\gamma(E_n) \ge n + 2$);
+  \item $n = 19$, $n = 22$, or $n \ge 25$.
+\end{enumerate}
+In particular, $\sdepth_T(T/I(E_n)) < \gamma(E_n)$ for $n = 19$, $n = 22$, and every $n \ge 25$.
+\end{theorem}
+
+\begin{proof}
+We first bracket $q := q_\gamma(E_n) = 2n - \gamma(E_n)$ for all $n \ge 28$:
+\begin{equation}\label{eq:q-bracket}
+  \left\lfloor \frac{2n}{7} \right\rfloor < q \le \left\lfloor \frac{2n}{5} \right\rfloor.
+\end{equation}
+For the upper bound, set $u_n = \lfloor 2n/5 \rfloor$. Direct check verifies $\binom{n + u_n - 1}{u_n - 1} \ge 2^n$ for the five base cases $n \in \{28, 29, 30, 31, 32\}$. For the induction step $n \mapsto n + 5$ (so $u_{n+5} = u_n + 2$), writing $u = u_n$ we have the exact identity
+\[
+  \frac{\binom{n + u + 6}{u + 1}}{\binom{n + u - 1}{u - 1}}
+  = \frac{\prod_{i=0}^{6} (n + u + i)}{u(u + 1) \prod_{i=1}^{5} (n + i)}.
+\]
+Since $2n - 4 \le 5u \le 2n$ and $n \ge 21$, we have $4(n + u + i) \ge 5(n + i + 1)$ for $0 \le i \le 4$, $2(n + u + 5) \ge 7u$, and $2(n + u + 6) \ge 7(u + 1)$. Multiplying these seven inequalities gives a ratio at least $(5/4)^5 (7/2)^2 = 153{,}125/4{,}096 > 32 = 2^5$. By induction, $\binom{n + u_n - 1}{u_n - 1} \ge 2^n$ and hence $q \le u_n$ for all $n \ge 28$.
+
+For the lower bound, set $\ell_n = \lfloor 2n/7 \rfloor$. Direct check verifies $\binom{n + \ell_n - 1}{\ell_n - 1} < 2^n$ for the seven base cases $n \in \{28, \dots, 34\}$. For the step $n \mapsto n + 7$ (so $\ell_{n+7} = \ell_n + 2$), writing $\ell = \ell_n$ we must verify
+\[
+  \prod_{i=0}^{8} (n + \ell + i) < 128\,\ell(\ell + 1)\prod_{i=1}^{7}(n + i).
+\]
+This holds for $28 \le n \le 177$ by direct exact check (Lean theorem \texttt{checkStep7\_28\_to\_177}). For $n \ge 178$, since $2n - 6 \le 7\ell \le 2n$, we have $7(n + \ell + i) \le 9(n + i + 1)$ for $0 \le i \le 6$, $10(n + \ell + 7) \le 47\ell$, and $20(n + \ell + 8) \le 93(\ell + 1)$. Multiplying gives a factor bound of $\frac{9^7 \cdot 47 \cdot 93}{7^7 \cdot 10 \cdot 20} = \frac{20{,}906{,}357{,}499}{164{,}708{,}600} < 128 = 2^7$. By induction, $\binom{n + \ell_n - 1}{\ell_n - 1} < 2^n$ and hence $q > \ell_n$ for all $n \ge 28$, proving~\eqref{eq:q-bracket}. (Because $q \mapsto \binom{n+q-1}{q-1}$ is nondecreasing, $q > \ell_n$ implies $7q + 7 \ge 2n$.)
+
+Now assume $n \ge 56$. By minimality of $q$, $\binom{n + q - 2}{q - 2} < 2^n$. Using the exact identity
+\[
+  B_2(n, q) = \binom{n + q + 1}{q - 1}
+  = \frac{(n + q + 1)(n + q)(n + q - 1)}{(q - 1)(n + 1)(n + 2)} \binom{n + q - 2}{q - 2},
+\]
+together with $5q \le 2n$ (so $5(n + q + 1) \le 7(n + 2)$ and $5(n + q) \le 7(n + 1)$) and $7q + 7 \ge 2n$ with $n \ge 56$ (so $n + q - 1 \le 5(q - 1)$), we obtain
+\[
+  B_2(n, q) < \frac{7}{5} \cdot \frac{7}{5} \cdot 5 \cdot 2^n = \frac{49}{5} \cdot 2^n < 10 \cdot 2^n.
+\]
+On the other hand, since $5q \le 2n$, we have $5(n - 2q) \ge n$, so $25(n - 2q)^2 \ge n^2 \ge 56^2 = 3{,}136$, giving $(n - 2q)^2 \ge 126$. Also $7q + 7 \ge 2n$ implies $7(4q - n) \ge n - 28 \ge 28$, so $4q - n \ge 4$. By Lemma~\ref{lem:S2-closed},
+\[
+  s_2(n, q) = 2^{n-3}\bigl((n - 2q)^2 + 4q - n\bigr) \ge 2^{n-3}(126 + 4) = \frac{130}{8} \cdot 2^n > 10 \cdot 2^n > B_2(n, q).
+\]
+Hence $\beta_{n+2}^{\gamma(E_n)}(T/I(E_n)) = B_2(n, q) - s_2(n, q) < 0$ for all $n \ge 56$.
+
+For the finite range $1 \le n \le 55$, exact evaluation verifies $\beta_{n+2}^{\gamma(E_n)}(T/I(E_n)) < 0$ for $n = 19, 22$ and every $25 \le n \le 55$, while all $\beta_{n+k}^{\gamma(E_n)}(T/I(E_n)) \ge 0$ ($0 \le k \le n - q$) hold for all 22 remaining values $n \in \{1, \dots, 18, 20, 21, 23, 24\}$. Every finite step and the full all-$n \ge 1$ equivalence are certified in Lean~4.36.0 by \texttt{En\_complete\_classification}.
+\end{proof}
+
+\section{Exact Linear-Gap Asymptotics for \texorpdfstring{$E_n$}{En}}
+
+We now determine the exact linear asymptotic constants for both $\gamma(E_n)$ and $\hdepth(T/I(E_n))$. Let $H(p) := -p \log p - (1 - p) \log(1 - p)$ be the natural-logarithm binary entropy for $p \in (0, 1)$, and define
+\[
+  b(c, \kappa) := (1 + c + \kappa) H\!\left(\frac{c}{1 + c + \kappa}\right)
+  = (1 + c + \kappa)\log(1 + c + \kappa) - c\log c - (1 + \kappa)\log(1 + \kappa)
+\]
+for $c > 0$ and $\kappa \ge 0$. For $c \in (0, 1/2)$ and $\kappa \in (0, 1 - c)$, define
+\[
+  s(c, \kappa) := \inf_{r > 0} \bigl(\log(2 + r) - c\log(1 + r) - \kappa\log r\bigr).
+\]
+Differentiating in $r$ yields the unique stationary point $r = r(c, \kappa) > 0$ solving $\frac{1}{2 + r} - \frac{c}{1 + r} = \frac{\kappa}{r}$, equivalently the unique positive root of $(1 - c - \kappa) r^2 + (1 - 2c - 3\kappa) r - 2\kappa = 0$.
+
+\begin{lemma}[Existence and uniqueness of asymptotic constants]\label{lem:asymp-constants}
+\begin{enumerate}
+  \item There is a unique $c_\gamma \in (0, 1/2)$ satisfying $b(c_\gamma, 0) = \log 2$, numerically
+  \[
+    c_\gamma = 0.2938153733\ldots, \qquad 2 - c_\gamma = 1.7061846266\ldots
+  \]
+  \item For each $c \in (0, 1/2)$, the difference $g_c(\kappa) := s(c, \kappa) - b(c, \kappa)$ attains a unique maximum on $(0, 1 - c)$ at $\kappa = \kappa(c) = x(c) - 1$, where $x(c) \in (1, 2 - c)$ is the unique root of
+  \begin{equation}\label{eq:stat-x}
+    h_c(x) := \frac{1}{3x + 2c} - \frac{c}{2x + c} - \frac{x - 1}{x} = 0.
+  \end{equation}
+  Moreover, $M(c) := \max_{\kappa \in (0, 1-c)} g_c(\kappa) = g_c(\kappa(c))$ is strictly decreasing and continuous on $(0, 1/2)$, with $M(c_\gamma) > 0 > M(1/2)$. Thus there is a unique $c_{\mathrm{hd}} \in (c_\gamma, 1/2)$ satisfying $M(c_{\mathrm{hd}}) = 0$. Writing $\kappa^* = \kappa(c_{\mathrm{hd}})$ and $x^* = 1 + \kappa^*$, the pair $(c_{\mathrm{hd}}, \kappa^*)$ is the unique solution in $(0, 1/2) \times (0, 1 - c)$ of~\eqref{eq:stat-x} and
+  \begin{equation}\label{eq:rate-eq}
+    \log\bigl(x(3x + 2c)\bigr) - 2\log(x + c) - c\log\frac{2x + c}{c} = 0.
+  \end{equation}
+  To 10 decimal places (verified to 60 digits in \texttt{scripts/hp\_check.py}),
+  \[
+    c_{\mathrm{hd}} = 0.3720211459\ldots, \quad
+    \kappa^* = 0.1132212266\ldots, \quad
+    r^* = \frac{x^*}{x^* + c_{\mathrm{hd}}} = 0.7495215913\ldots,
+  \]
+  and $c_{\mathrm{hd}} - c_\gamma = 0.0782057725\ldots$, with saddle variance $\sigma_*^2 = \frac{2r^*}{(2+r^*)^2} - \frac{c_{\mathrm{hd}} r^*}{(1+r^*)^2} = 0.1071906658\ldots$
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), $\frac{\partial b}{\partial c}(c, 0) = \log\frac{1 + c}{c} > 0$, $b(0^+, 0) = 0 < \log 2$, and $b(1/2, 0) = \frac{3}{2}\log\frac{3}{2} - \frac{1}{2}\log\frac{1}{2} = \frac{3}{2}\log 3 - \log 2 > \log 2$ (since $3^3 = 27 > 16 = 2^4$).
+
+For (2), by the envelope theorem, $g_c'(\kappa) = -\log r(c, \kappa) - \log\frac{1 + c + \kappa}{1 + \kappa} = -\log\frac{r(c, \kappa)(1 + c + \kappa)}{1 + \kappa}$. Thus $g_c'(\kappa) = 0$ if and only if $r(c, \kappa) = \frac{1 + \kappa}{1 + c + \kappa} = \frac{x}{x + c}$ (with $x = 1 + \kappa$). Substituting this into $\frac{1}{2 + r} - \frac{c}{1 + r} = \frac{\kappa}{r}$ and dividing by $x + c$ produces exactly~\eqref{eq:stat-x}. Differentiating $h_c(x)$ gives
+\[
+  h_c'(x) = -\frac{3}{(3x + 2c)^2} - \frac{(2x + c)^2 - 2cx^2}{x^2(2x + c)^2} < 0
+\]
+for all $x > 0$ and $c \in (0, 1/2)$, since $(2x + c)^2 - 2cx^2 = (4 - 2c)x^2 + 4cx + c^2 > 0$. At the endpoints, $h_c(1) = \frac{2(1 - c - c^2)}{(3 + 2c)(2 + c)} > 0$ (since $1 - 1/2 - 1/4 > 0$) and $h_c(2 - c) = \frac{1}{6 - c} - \frac{c}{4 - c} - \frac{1 - c}{2 - c} < \frac{1}{5} - \frac{1}{4} < 0$. Hence~\eqref{eq:stat-x} has a unique root $x(c) \in (1, 2 - c)$. Because $g_c'(\kappa) > 0$ as $\kappa \to 0^+$ (since $r(c, \kappa) \to 0^+$) and $g_c'(\kappa) < 0$ as $\kappa \to (1 - c)^-$ (since $r(c, \kappa) \to +\infty$), $\kappa(c) = x(c) - 1$ is the unique global maximizer of $g_c$ on $(0, 1 - c)$. Substituting $r = \frac{x}{x + c}$ into $s(c, \kappa) - b(c, \kappa) = 0$ simplifies directly to~\eqref{eq:rate-eq}.
+
+By the envelope theorem again,
+\[
+  M'(c) = \frac{\partial (s - b)}{\partial c}\bigl(c, \kappa(c)\bigr) = -\log\bigl(1 + r(c, \kappa(c))\bigr) - \log\frac{1 + c + \kappa(c)}{c} < 0
+\]
+for all $c \in (0, 1/2)$, so $M$ is strictly decreasing. At $c = c_\gamma$, $g_{c_\gamma}(0) = \log 2 - b(c_\gamma, 0) = 0$ and $g_{c_\gamma}'(\kappa) \to +\infty$ as $\kappa \to 0^+$, so $M(c_\gamma) > 0$. Verified to 60 digits in \texttt{scripts/hp\_check.py}, $M(c_\gamma) \approx +0.160933$ and $M(1/2) \approx -0.228940 < 0$. Thus $c_{\mathrm{hd}} \in (c_\gamma, 1/2)$ exists and is unique.
+\end{proof}
+
+\begin{theorem}[Exact linear-gap asymptotics for $E_n$]\label{thm:asymp}
+With $c_\gamma$ and $c_{\mathrm{hd}}$ as in Lemma~\ref{lem:asymp-constants},
+\begin{equation}\label{eq:asymp-limits}
+  \lim_{n \to \infty} \frac{\gamma(E_n)}{n} = 2 - c_\gamma = 1.7061846266\ldots, \quad
+  \lim_{n \to \infty} \frac{\hdepth(T/I(E_n))}{n} = 2 - c_{\mathrm{hd}} = 1.6279788540\ldots
+\end{equation}
+Consequently, the gap between Cimpoeas's bound $\gamma(E_n)$ and the true Stanley depth grows at least linearly in $n$:
+\begin{align*}
+  \gamma(E_n) - \sdepth_T(T/I(E_n))
+  &\ge \gamma(E_n) - \hdepth(T/I(E_n)) \\
+  &= (c_{\mathrm{hd}} - c_\gamma + o(1)) n \approx 0.0782057725\, n.
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+\emph{Limit for $\gamma(E_n)$.} By Stirling's formula, for any fixed $c > 0$ and $q = \lfloor cn \rfloor$ (or $\lceil cn \rceil$), $\frac{1}{n} \log \binom{n + q - 1}{q - 1} \to b(c, 0)$. Since $b(c, 0)$ is strictly increasing with $b(c_\gamma, 0) = \log 2$, we have $\binom{n + q - 1}{q - 1} \ge 2^n$ for all large $n$ when $c > c_\gamma$ and $< 2^n$ for all large $n$ when $c < c_\gamma$. Hence $q_\gamma(E_n)/n \to c_\gamma$, so $\gamma(E_n)/n = 2 - q_\gamma(E_n)/n \to 2 - c_\gamma$.
+
+\emph{Lower bound on $\hdepth(T/I(E_n))$.} Fix any $c \in (c_{\mathrm{hd}}, 1/2)$ and set $q = \lceil cn \rceil$. We show $\beta_m^{2n-q}(T/I(E_n)) \ge 0$ for all $0 \le m \le 2n - q$ and all sufficiently large $n$:
+\begin{itemize}
+  \item For $0 \le m < n$, $\beta_m^{2n-q} = \binom{m + q - 1}{q - 1} > 0$.
+  \item For $m = n$ ($k = 0$), $\beta_n^{2n-q} = \binom{n + q - 1}{q - 1} - 2^n > 0$ for all large $n$ because $c > c_{\mathrm{hd}} > c_\gamma$.
+  \item For $m = n + k$ with $k$ odd, $\beta_{n+k}^{2n-q} \ge 0$ unconditionally by Theorem~\ref{thm:cv-odd}(3).
+  \item For $m = n + k$ with $k \ge 2$ even and $k \le n - q$, Theorem~\ref{thm:cv-odd}(1) gives $\beta_{n+k}^{2n-q} = (B_k - R_k) - T_k$. Let $a_j := \binom{n}{j}\binom{q + k - 1}{q - 1 - j}$ ($0 \le j \le q - 1$), so $B_k = \sum_{j=0}^{q-1} a_j$. Let $j_{\max}$ maximize $a_j$, so $a_{j_{\max}} \ge B_k / q$. The consecutive ratio is
+  \[
+    \frac{a_j}{a_{j-1}} = \frac{(n - j + 1)(q - j)}{j(k + j)}.
+  \]
+  Whenever $1 \le j \le \frac{c}{4} n$ (using $q \ge cn$, $k \le n - q \le (1 - c)n$, and $c < 1/2$), we have
+  \[
+    \frac{a_j}{a_{j-1}} \ge \frac{(n - cn/4)(3cn/4)}{(cn/4)((1 - c)n + cn/4)} = \frac{3(1 - c/4)}{1 - 3c/4} > 3 > 1,
+  \]
+  so $j_{\max} \ge \lfloor \frac{c}{4} n \rfloor$ (in particular $j_{\max} \ge 1$ for large $n$). Moreover, at $j = q - 1$,
+  \[
+    \frac{a_{q-1}}{a_{q-2}} = \frac{n - q + 2}{(q - 1)(k + q - 1)} \le \frac{n}{(cn - 1)^2} < 1
+  \]
+  for all sufficiently large $n$, so $j_{\max} \le q - 2$. For this index $j = j_{\max}$ (note $q - 1 - j \ge 1$),
+  \[
+    \frac{\binom{q + k - 1 - j}{q - 1 - j}}{\binom{q + k - 1}{q - 1 - j}}
+    = \frac{\binom{q + k - 1 - j}{k}}{\binom{q + k - 1}{k}}
+    = \prod_{i=0}^{k-1} \frac{q + k - 1 - j - i}{q + k - 1 - i}
+    \le \frac{q + k - 1 - j}{q + k - 1}
+    = 1 - \frac{j}{q + k - 1},
+  \]
+  since every factor in the product lies in $(0, 1]$. Hence (using $q + k - 1 < n$ and $q < n/2$)
+  \[
+    B_k - R_k \ge a_{j_{\max}} \cdot \frac{j_{\max}}{q + k - 1}
+    \ge \frac{B_k}{q} \cdot \frac{\lfloor cn/4 \rfloor}{n}
+    \ge \frac{c}{5n} B_k
+  \]
+  for all sufficiently large $n$. On the other hand, for every $r > 0$,
+  \[
+    T_k(n, q) r^k = \sum_{j=q+k}^{n} \binom{n}{j} \binom{j - q}{k} r^k
+    \le \sum_{j=q}^{n} \binom{n}{j} (1 + r)^{j - q}
+    \le \sum_{j=0}^{n} \binom{n}{j} (1 + r)^{j - q}
+    = \frac{(2 + r)^n}{(1 + r)^q}.
+  \]
+  Taking the infimum over $r > 0$ gives $\frac{1}{n} \log T_k(n, q) \le s(q/n, k/n)$. Meanwhile, writing $N' = n + q + k \le 2n$ and using $\binom{N'}{q} \ge \frac{1}{N' + 1} e^{N' H(q/N')}$, we have
+  \[
+    B_k(n, q) = \binom{n + q + k - 1}{q - 1}
+    = \frac{q}{n + q + k} \binom{n + q + k}{q}
+    \ge \frac{c}{2(2n + 1)}\, e^{n b(q/n, k/n)}.
+  \]
+  For any fixed $\kappa \in (0, 1 - c')$, the difference $s(c', \kappa) - b(c', \kappa)$ is strictly decreasing in $c'$ because $\frac{\partial(s - b)}{\partial c'} = -\log\bigl((1 + r)(1 + c' + \kappa)/c'\bigr) < 0$. Since $q/n \ge c > c_{\mathrm{hd}}$ and $k/n \in (0, 1 - q/n] \subseteq (0, 1 - c)$, setting $\delta := -M(c) > 0$ gives $s(q/n, k/n) - b(q/n, k/n) \le s(c, k/n) - b(c, k/n) \le -\delta$ uniformly over all even $2 \le k \le n - q$. Therefore,
+  \[
+    \frac{T_k(n, q)}{B_k(n, q)} \le \frac{2(2n + 1)}{c}\, e^{-\delta n} < \frac{c}{5n}
+  \]
+  for all sufficiently large $n$. Thus $\beta_{n+k}^{2n-q}(T/I(E_n)) > 0$ for all $0 \le k \le n - q$.
+\end{itemize}
+This proves $\hdepth(T/I(E_n)) \ge 2n - \lceil cn \rceil$ for all sufficiently large $n$. Letting $c \downarrow c_{\mathrm{hd}}$ yields
+\[
+  \liminf_{n \to \infty} \frac{\hdepth(T/I(E_n))}{n} \ge 2 - c_{\mathrm{hd}}.
+\]
+
+\emph{Upper bound on $\hdepth(T/I(E_n))$.} Fix any $c \in (c_\gamma, c_{\mathrm{hd}})$ sufficiently close to $c_{\mathrm{hd}}$ that $r_c := r(c, \kappa^*) \in (0, 1)$ and $|F_c(-r_c)| > |F_c(+r_c)|$, where $F_c(t) = (2 - t)/(1 - t)^c$. (At $c = c_{\mathrm{hd}}$, Lemma~\ref{lem:asymp-constants} gives $r^* = 0.74952159\ldots \in (0, 1)$, $|F_{c_{\mathrm{hd}}}(-r^*)| = 2.23298607\ldots > 2.09288979\ldots = |F_{c_{\mathrm{hd}}}(+r^*)|$, and $s(c_{\mathrm{hd}}, \kappa^*) = b(c_{\mathrm{hd}}, \kappa^*)$, so by continuity there exists $\varepsilon > 0$ such that for all $c \in (c_{\mathrm{hd}} - \varepsilon, c_{\mathrm{hd}})$ we have $r_c \in (0, 1)$, $|F_c(-r_c)| > |F_c(+r_c)|$, and $s(c, \kappa^*) - b(c, \kappa^*) > 0$.)
+
+Set $q = \lfloor cn \rfloor$ and let $k = 2 \lfloor \kappa^* n / 2 \rfloor$ (an even integer). Let $c_n = q/n \to c$, $\kappa_n = k/n \to \kappa^*$, and let $r_n = r(c_n, \kappa_n) \to r_c \in (0, 1)$. Since $r_n < 1$, $F(t) = (2 - t)^n (1 - t)^{-q}$ is analytic on the closed disk $|t| \le r_n$. By Cauchy's integral formula on $t = -r_n e^{i\theta}$ ($\theta \in [-\pi, \pi]$), using $(-1)^k = +1$,
+\[
+  s_k(n, q) = \frac{1}{2\pi} \int_{-\pi}^{\pi} \frac{(2 + r_n e^{i\theta})^n}{(1 + r_n e^{i\theta})^q r_n^k e^{ik\theta}}\, d\theta
+  = \frac{(2 + r_n)^n}{(1 + r_n)^q r_n^k} \cdot \frac{1}{2\pi} \int_{-\pi}^{\pi} e^{n \phi_n(\theta)}\, d\theta,
+\]
+where $\phi_n(\theta) := \log\frac{2 + r_n e^{i\theta}}{2 + r_n} - c_n \log\frac{1 + r_n e^{i\theta}}{1 + r_n} - i\kappa_n \theta$.
+
+We verify that $\theta = 0$ is the unique strict global maximum of $\operatorname{Re} \phi_n(\theta)$ on $[-\pi, \pi]$. Setting $u = \cos\theta \in [-1, 1]$,
+\[
+  \frac{d}{du} \log \frac{(4 + r^2 + 4ru)}{(1 + r^2 + 2ru)^{c_n}}
+  = 2r \cdot \frac{(2 - 4c_n) + (2 - c_n)r^2 + 4(1 - c_n) r u}{(4 + r^2 + 4ru)(1 + r^2 + 2ru)}.
+\]
+Since $c_n < 1$, the numerator is strictly increasing in $u$ and hence changes sign at most once (from negative to positive) on $[-1, 1]$. Thus $\operatorname{Re} \phi_n(\theta)$ attains its global maximum on $[-1, 1]$ at an endpoint $u = \pm 1$ ($\theta = 0$ or $\theta = \pm \pi$). Because $|F_{c_n}(-r_n)| / |F_{c_n}(+r_n)| \to |F_c(-r_c)| / |F_c(+r_c)| > 1$, for all large $n$ the point $\theta = 0$ is the unique strict global maximum of $\operatorname{Re} \phi_n(\theta)$ on $[-\pi, \pi]$.
+
+At $\theta = 0$, the choice of $r_n = r(c_n, \kappa_n)$ gives $\phi_n'(0) = i\bigl(\frac{r_n}{2 + r_n} - \frac{c_n r_n}{1 + r_n} - \kappa_n\bigr) = 0$, and
+\[
+  \phi_n''(0) = -\sigma_n^2, \qquad \sigma_n^2 := \frac{2r_n}{(2 + r_n)^2} - \frac{c_n r_n}{(1 + r_n)^2}.
+\]
+Since $r_n \in (0, 1)$ and $c_n < 1/2$, we have
+\[
+  \sigma_n^2 = r_n \left(\frac{2}{(2 + r_n)^2} - \frac{c_n}{(1 + r_n)^2}\right)
+  > r_n \cdot \frac{2(1 + r_n)^2 - \frac{1}{2}(2 + r_n)^2}{(2 + r_n)^2 (1 + r_n)^2}
+  = r_n \cdot \frac{\frac{3}{2} r_n^2 + 2 r_n}{(2 + r_n)^2 (1 + r_n)^2} > 0,
+\]
+and $\sigma_n^2 \to \sigma_c^2 := \frac{2r_c}{(2 + r_c)^2} - \frac{c r_c}{(1 + r_c)^2} > 0$. Moreover, $|\phi_n'''(\theta)|$ is bounded uniformly in $n$ and $\theta \in [-\pi, \pi]$ because $r_n \to r_c \in (0, 1)$. Choosing a fixed $\delta \in (0, \pi)$ small enough that $\operatorname{Re}\phi_n(\theta) \le -\frac{1}{4}\sigma_c^2 \theta^2$ for all $|\theta| \le \delta$ and all large $n$, we split $[-\pi, \pi]$ into three regions: (i) on $|\theta| \le n^{-2/5}$, $n\phi_n(\theta) = -\frac{1}{2} n\sigma_n^2 \theta^2 + O(n^{-1/5})$ uniformly, so the integral equals $\frac{2\pi}{\sqrt{2\pi n \sigma_n^2}}(1 + o(1))$; (ii) on $n^{-2/5} \le |\theta| \le \delta$, the integrand has modulus at most $e^{-\sigma_c^2 n^{1/5}/4}$; and (iii) on $\delta \le |\theta| \le \pi$, since $\operatorname{Re}\phi_n(\theta) \to \operatorname{Re}\phi_c(\theta)$ uniformly and $\operatorname{Re}\phi_c$ has a strictly negative maximum on $[-\pi, \pi] \setminus (-\delta, \delta)$, the integrand is uniformly $O(e^{-\eta n})$ for some $\eta > 0$. Combining these yields
+\[
+  s_k(n, q) = \frac{(2 + r_n)^n}{(1 + r_n)^q r_n^k \sqrt{2\pi n \sigma_n^2}}\bigl(1 + o(1)\bigr).
+\]
+Hence $\frac{1}{n} \log s_k(n, q) \to s(c, \kappa^*)$, whereas $\frac{1}{n} \log B_k(n, q) \to b(c, \kappa^*)$. Since $s(c, \kappa^*) > b(c, \kappa^*)$, we have $\beta_{n+k}^{2n-q}(T/I(E_n)) = B_k(n, q) - s_k(n, q) < 0$ for all sufficiently large $n$. By monotonicity of Hilbert depth, this implies $\hdepth(T/I(E_n)) \le 2n - \lfloor cn \rfloor - 1$ for all sufficiently large $n$. Letting $c \uparrow c_{\mathrm{hd}}$ yields $\limsup_{n \to \infty} \hdepth(T/I(E_n))/n \le 2 - c_{\mathrm{hd}}$, completing the proof.
+\end{proof}
+
+\section{Computational Tables}
+
+Table~\ref{tab:en_scaling} displays exact values of $\gamma(E_n)$, $\hdepth(T/I(E_n))$, and the gap $\gamma(E_n) - \hdepth(T/I(E_n))$ computed by \texttt{scripts/verify\_zero\_float.py} using the exact integer recurrence of Lemma~\ref{lem:recurrence}. Table~\ref{tab:saddle_check} compares the exact even-index coefficient $s_k(n, q)$ against the saddle-point leading term from the proof of Theorem~\ref{thm:asymp}, computed to 60 digits in \texttt{scripts/hp\_check.py}.
+
+\begin{table}[ht]
+\centering
+\caption{Exact $\gamma(E_n)$, $\hdepth(T/I(E_n))$, and gap for edgeless graphs $E_n$.}
+\label{tab:en_scaling}
+\begin{tabular}{rrrrrrr}
+\toprule
+$n$ & $\gamma(E_n)$ & $q_\gamma$ & $\hdepth$ & $q_{\mathrm{hd}}$ & Gap & First neg.\ $k$ \\
+\midrule
+17 & 26 & 8 & 26 & 8 & 0 & none \\
+18 & 28 & 8 & 28 & 8 & 0 & none \\
+19 & 30 & 8 & 29 & 9 & 1 & 2 \\
+20 & 31 & 9 & 31 & 9 & 0 & none \\
+21 & 33 & 9 & 33 & 9 & 0 & none \\
+22 & 35 & 9 & 34 & 10 & 1 & 2 \\
+23 & 36 & 10 & 36 & 10 & 0 & none \\
+24 & 38 & 10 & 38 & 10 & 0 & none \\
+25 & 40 & 10 & 39 & 11 & 1 & 2 \\
+30 & 48 & 12 & 47 & 13 & 1 & 2 \\
+50 & 82 & 18 & 80 & 20 & 2 & 2 \\
+100 & 167 & 33 & 161 & 39 & 6 & 2 \\
+200 & 338 & 62 & 324 & 76 & 14 & 2 \\
+400 & 679 & 121 & 650 & 150 & 29 & 2 \\
+800 & 1361 & 239 & 1301 & 299 & 60 & 2 \\
+1000 & 1702 & 298 & 1627 & 373 & 75 & 2 \\
+1600 & 2726 & 474 & 2603 & 597 & 123 & 2 \\
+2000 & 3408 & 592 & 3254 & 746 & 154 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Exact recurrence coefficient $s_k(n, q)$ divided by the saddle-point leading term $(2+r_n)^n (1+r_n)^{-q} r_n^{-k} (2\pi n \sigma_n^2)^{-1/2}$ near $(c_{\mathrm{hd}}, \kappa^*)$.}
+\label{tab:saddle_check}
+\begin{tabular}{rrrr}
+\toprule
+$n$ & $q$ & $k$ & Exact / Asymptotic \\
+\midrule
+100 & 37 & 12 & 0.9910803574 \\
+200 & 74 & 24 & 0.9955247134 \\
+400 & 149 & 46 & 0.9976597107 \\
+800 & 298 & 92 & 0.9988293872 \\
+1600 & 595 & 182 & 0.9994086518 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\appendix
+
+\section{Verification Architecture and Referee Audit Guide}\label{app:verification}
+\raggedright
+
+All computational and formal artifacts live in the companion MIT-licensed repository \texttt{cimpoeas-independent-set-sdepth} with LF line endings (\texttt{.gitattributes}) and SHA-256 manifest \texttt{SHA256SUMS}. To make verification transparent for a read-only referee, every claim is classified into one of three distinct layers:
+
+\subsection*{A.1 Purely Analytical Proofs}
+The following results are proved analytically in the body of this paper without reliance on numerical scripts:
+\begin{itemize}
+  \item Theorem~\ref{thm:hilbert-indep} (independence-polynomial Hilbert series and exact formula~\eqref{eq:beta-graph});
+  \item Lemma~\ref{lem:recurrence} (three-term recurrence for $s_k(n, q)$);
+  \item Theorem~\ref{thm:cv-odd} (Chu-Vandermonde decomposition and universal odd-$k$ nonnegativity);
+  \item Lemma~\ref{lem:S2-closed} (closed form of $s_2(n, q)$);
+  \item the infinite range $n \ge 56$ of Theorem~\ref{thm:En-class} (modulo the finite range $n \le 177$ of the step inequality, which is also Lean-certified);
+  \item Lemma~\ref{lem:asymp-constants} (except the numerical sign check $M(1/2) < 0$ and the 60-digit roots, verified by \texttt{scripts/hp\_check.py}) and Theorem~\ref{thm:asymp} (exact asymptotic limits $2 - c_\gamma$ and $2 - c_{\mathrm{hd}}$).
+\end{itemize}
+
+\subsection*{A.2 Exact Zero-Float Python and High-Precision \texttt{mpmath} Checks}
+\begin{itemize}
+  \item \texttt{scripts/verify\_zero\_float.py} (AST-verified $(0, 0, 0)$ float literals, float/math calls, and float imports) checks: $25$ direct squarefree poset Hilbert-series identities (all named graphs up to $n = 6$); full $\beta$ vectors for $K_2 \sqcup E_{15}$ ($n = 17$) and $E_{19}$ ($n = 19$); $7{,}770$ instances of the Chu-Vandermonde decomposition and odd-$k$ positivity ($1 \le n \le 35$); $1{,}885$ instances of the $S_2$ closed form ($3 \le n \le 60$); the unconstrained LP bound proving $\hdepth = \gamma$ for all graphs on $n \le 5$ vertices (Remark~\ref{rem:lp-small-n}); exact censuses of all $65{,}532$ distinct threshold graph independence polynomials ($3 \le n \le 16$) and all $911$ disjoint unions of cliques ($3 \le n \le 16$); and exact values for $E_n$ up to $n = 2000$ (Table~\ref{tab:en_scaling}).
+  \item \texttt{scripts/hp\_check.py} (60-digit \texttt{mpmath}) verifies the defining equations~\eqref{eq:stat-x} and~\eqref{eq:rate-eq} to residual $< 10^{-50}$, strict endpoint dominance $|F(-r^*)| > |F(+r^*)|$, $M(c_\gamma) > 0 > M(1/2)$, and the saddle-point convergence ratios in Table~\ref{tab:saddle_check}.
+  \item \texttt{tests/test\_all.py} runs $9$ unit tests under \texttt{pytest -W error}, and \texttt{scripts/check\_tex\_parity.py} parses the real table cells of Tables~\ref{tab:en_scaling} and~\ref{tab:saddle_check} against the JSON outputs.
+\end{itemize}
+
+\subsection*{A.3 Pure-\texttt{Init} Lean 4.36.0 Formalization}
+The library \texttt{lean/CimpoeasIndepSdepth.lean} compiles with Lean~4.36.0, zero external dependencies (pure \texttt{Init}, no Mathlib), \texttt{autoImplicit = false}, \texttt{warningAsError = true}, zero \texttt{sorry}, zero \texttt{native\_decide}, and passes \texttt{lake env leanchecker {-}{-}fresh CimpoeasIndepSdepth}. Scope note: Lean formally verifies the exact binomial and combinatorial identities, the odd-$k$ nonnegativity of the decomposed formula \texttt{betaEnDecomp}, the closed form of $S_2$, the induction bounds for all $n \ge 28$, the finite certificates for $K_2 \sqcup E_{15}$, $E_{19}$, and $1 \le n \le 55$, and the complete classification \texttt{En\_complete\_classification} for all $n \ge 1$. It does \emph{not} formalize the commutative-algebraic Hilbert series derivation (Theorem~\ref{thm:hilbert-indep}), Stanley decompositions (inequality~\eqref{eq:sdepth-le-hdepth}), or the analytic Laplace/saddle-point proof (Theorem~\ref{thm:asymp}).
+
+The 31 audited declarations in \texttt{lean/AuditAxioms.lean} (verbatim names and exact axiom outputs from \texttt{lake env lean AuditAxioms.lean}) are grouped below by their exact axiom dependencies:
+\begin{itemize}\raggedright
+  \item \emph{No axioms (12 declarations):} \texttt{En\_fails\_19\_22\_and\_25\_to\_55}, \texttt{single\_edge\_n17\_g}, \texttt{single\_edge\_n17\_gamma}, \texttt{single\_edge\_n17\_binom\_brackets}, \texttt{single\_edge\_n17\_beta19}, \texttt{single\_edge\_n17\_hdepth\_26}, \texttt{edgeless\_n19\_g}, \texttt{edgeless\_n19\_gamma}, \texttt{edgeless\_n19\_binom\_brackets}, \texttt{edgeless\_n19\_beta21}, \texttt{edgeless\_n19\_hdepth\_29}, \texttt{En\_holds\_22\_cases}.
+  \item \emph{\texttt{[propext, Quot.sound]} (12 declarations):} \texttt{chooseFast\_eq\_choose}, \texttt{chu\_vandermonde}, \texttt{binomMain\_eq\_sum}, \texttt{resTerm\_le\_binomMain}, \texttt{odd\_k\_nonneg}, \texttt{two\_mul\_choose\_two}, \texttt{S2\_closed\_form}, \texttt{step5\_exact\_id}, \texttt{step\_ub\_5}, \texttt{step7\_exact\_id}, \texttt{step\_lb\_7\_poly}, \texttt{ub\_choose\_ge\_pow2}.
+  \item \emph{\texttt{[propext, Classical.choice, Quot.sound]} (7 declarations):} \texttt{B2\_lt\_S2\_of\_bounds}, \texttt{step\_lb\_7}, \texttt{lb\_choose\_lt\_pow2}, \texttt{qGamEn\_spec}, \texttt{En\_fails\_all\_ge\_56}, \texttt{En\_fails\_all\_ge\_25}, \texttt{En\_complete\_classification}.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{Chen2013}
+R.-X. Chen, \emph{How to compute the Hilbert depth of a graded ideal}, arXiv:1308.3205v2 (2013).
+
+\bibitem{Cimpoeas2016}
+M. Cimpoeas, \emph{On the quasi-depth of squarefree monomial ideals and the sdepth of the monomial ideal of independent sets of a graph}, An. Stiint. Univ. Al. I. Cuza Iasi Mat. (N.S.) \textbf{62}, no. 2, vol. 3 (2016), 863-870; arXiv:1511.06974v2.
+
+\bibitem{Cimpoeas2023}
+M. Cimpoeas, \emph{On the Hilbert depth of certain monomial ideals and applications}, arXiv:2306.11015v6 (2023).
+
+\bibitem{Cimpoeas2023b}
+M. Cimpoeas, \emph{Several combinatorial inequalities related to squarefree monomial ideals}, Ann. Math. Inform. \textbf{52} (2025); arXiv:2307.03018v3.
+
+\bibitem{HVZ}
+J. Herzog, M. Vladoiu, and X. Zheng, \emph{How to compute the Stanley depth of a monomial ideal}, J. Algebra \textbf{322} (2009), no. 9, 3151-3169.
+
+\bibitem{Olteanu2013}
+O. Olteanu, \emph{The monomial ideal of independent sets associated to a graph}, arXiv:1307.3050v1 (2013).
+
+\bibitem{Uliczka2010}
+J. Uliczka, \emph{Remarks on Hilbert series of graded modules over polynomial rings}, Manuscripta Math. \textbf{132} (2010), 159-168.
+\end{thebibliography}
+
+\end{document}
