@@ -65,12 +65,13 @@ def main() -> None:
     assert 0 < r_star < 1
     assert sig2_star > 0
 
-    # Verify strict endpoint dominance |F(-r*)| > |F(+r*)| at (c_hd, r*)
+    # Verify exact analytic saddle dominance F(-r*)/F(r*) = 1 / (r* * (2 - r*)) > 1
     f_neg = (2 + r_star) / (1 + r_star) ** c_hd
     f_pos = (2 - r_star) / (1 - r_star) ** c_hd
     assert f_neg > f_pos
+    assert abs(f_neg / f_pos - 1 / (r_star * (2 - r_star))) < mp.mpf("1e-50")
 
-    # Verify M(c_gam) > 0 > M(1/2)
+    # Verify M(c_gam) > 0 > M(1/2) and exact analytic upper bound M(2/5) < 0
     def unique_kap(c: mp.mpf) -> mp.mpf:
         return (
             mp.findroot(
@@ -79,6 +80,17 @@ def main() -> None:
             )
             - 1
         )
+
+    assert 7**7 == 823543 and 3**5 * 5**5 == 759375 and 7**7 > 3**5 * 5**5
+    two_fifths_bound = -mp.log(mp.mpf(7**7) / mp.mpf(3**5 * 5**5)) / 5
+    m_two_fifths = s_rate(mp.mpf("0.4"), unique_kap(mp.mpf("0.4"))) - b_rate(
+        mp.mpf("0.4"), unique_kap(mp.mpf("0.4"))
+    )
+    assert m_two_fifths < two_fifths_bound < 0
+    assert abs(
+        (mp.log(3) - mp.mpf("0.4") * mp.log(2) - b_rate(mp.mpf("0.4"), mp.mpf(0)))
+        - two_fifths_bound
+    ) < mp.mpf("1e-50")
 
     m_gam = s_rate(c_gam, unique_kap(c_gam)) - b_rate(c_gam, unique_kap(c_gam))
     m_half = s_rate(mp.mpf("0.5"), unique_kap(mp.mpf("0.5"))) - b_rate(

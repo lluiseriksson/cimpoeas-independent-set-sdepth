@@ -12,6 +12,8 @@ import CimpoeasIndepSdepth
 #print axioms CimpoeasIndepSdepth.step_ub_5
 #print axioms CimpoeasIndepSdepth.step7_exact_id
 #print axioms CimpoeasIndepSdepth.step_lb_7_poly
+#print axioms CimpoeasIndepSdepth.checkStep7_28_to_177
+#print axioms CimpoeasIndepSdepth.checkStep7Range_sound
 #print axioms CimpoeasIndepSdepth.step_lb_7
 #print axioms CimpoeasIndepSdepth.ub_choose_ge_pow2
 #print axioms CimpoeasIndepSdepth.lb_choose_lt_pow2

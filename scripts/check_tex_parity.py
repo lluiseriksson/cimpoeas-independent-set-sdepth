@@ -103,7 +103,7 @@ def main() -> None:
     # 5. Parse Lean AuditAxioms declaration count
     audit_src = (ROOT / "lean" / "AuditAxioms.lean").read_text(encoding="utf-8")
     decls = re.findall(r"^#print axioms (\S+)", audit_src, flags=re.M)
-    assert len(decls) == 31, f"Expected 31 audited Lean declarations, found {len(decls)}"
+    assert len(decls) == 33, f"Expected 33 audited Lean declarations, found {len(decls)}"
     tex_unescaped = tex.replace(r"\_", "_")
     for d in decls:
         short = d.split(".")[-1]

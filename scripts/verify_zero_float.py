@@ -174,10 +174,13 @@ def poly_mul(a: list[int], b: list[int]) -> list[int]:
 
 
 def check_lp_no_violation(n: int) -> bool:
-    """Verify unconstrained relaxation (0 <= i_j <= C(n,j), sum i_j <= C(n+q-1, q-1)) has no neg beta."""
+    """Verify linear relaxation (0 <= i_j <= C(n,j), sum i_j <= C(n+q-1, q-1))
+    over ALL admissible q >= 2 with C(n+q-2, q-2) < 2^n has no negative beta_{n+k}^{2n-q}."""
     for q in range(2, n + 2):
+        if math.comb(n + q - 2, q - 2) >= (1 << n):
+            continue
         budget = math.comb(n + q - 1, q - 1)
-        if budget < 1 + n or budget > (1 << n):
+        if budget < 1 + n:
             continue
         d = 2 * n - q
         for k in range(1, d - n + 1):
@@ -297,6 +300,7 @@ def verify_all() -> dict:
                 )
                 sign = -1 if (k & 1) else 1
                 assert b_main - s_seq[k] == (b_main - r_term) - sign * t_term
+                assert (b_main == r_term) == (q <= 2)
                 assert b_main >= r_term
                 if k & 1:
                     assert b_main - s_seq[k] >= 0
